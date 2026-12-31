@@ -448,10 +448,9 @@ function updateCrowd(time){
 const confetti=[];const confGeo=new THREE.PlaneGeometry(.12,.18);
 function burst(pos,n=26,cols=[0xffd34d,0xff2e88,0x00c8ff,0x37e05a]){for(let i=0;i<n;i++){const m=new THREE.Mesh(confGeo,new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));
  m.position.copy(pos);m.userData.v=new THREE.Vector3((Math.random()-.5)*5,Math.random()*4.5+1.5,(Math.random()-.5)*3);m.userData.life=1.4;scene.add(m);confetti.push(m);}}
-// fighter: rigged human asset (Quaternius Universal Base Characters +
-// Universal Animation Library 1/2, CC0 — see assets/LICENSE.txt).
-// Real skinned mesh (65 bones), real skin PBR textures, fight clips
-// retargeted on the shared rig, verlet ragdoll driving the same bones.
+// The CC0 fighter GLB supplies only an invisible animation skeleton and clips.
+// Every visible character part below is original geometry attached to that rig;
+// the existing fight clips and verlet ragdoll still drive the same bones.
 const STYLES=[
  {name:'TINJU • COMBO CEPAT',preview:'Vest denim • sarung tangan emas • celana biru',shirt:0xe5322d,pants:0x24365e,glove:0xffd34d,speed:3.4,light:7,heavy:13,special:20,reach:1.75,kick:false},
  {name:'TAEKWONDO • TENDANGAN TINGGI',preview:'Dobok putih • pelindung biru • sabuk biru',shirt:0xf4f4f4,pants:0x1c1e24,glove:0x1e7fe0,speed:3.1,light:6,heavy:17,special:23,reach:2.15,kick:true},
@@ -465,41 +464,7 @@ const RAG_LINKS=[['pelvis','spine_03'],['spine_03','Head'],['spine_03','upperarm
  ['pelvis','thigh_l'],['pelvis','thigh_r'],['thigh_l','calf_l'],['calf_l','foot_l'],['thigh_r','calf_r'],['calf_r','foot_r'],
  ['thigh_l','thigh_r'],['upperarm_l','upperarm_r'],['pelvis','Head']];
 const RAG_FLOOR={pelvis:.24,Head:.17,foot_l:.07,foot_r:.07,hand_l:.1,hand_r:.1};
-// recolor the painted fight shorts + skin tint on a canvas copy of the
-// skin texture; bruises are drawn into the same texture as HP drops
-function makeSkinCanvas(srcImg,pantsHex,tint){
- const S=1024,c=document.createElement('canvas');c.width=c.height=S;
- const g=c.getContext('2d');g.drawImage(srcImg,0,0,S,S);
- const img=g.getImageData(0,0,S,S),d=img.data;
- const tr=(pantsHex>>16&255),tg=(pantsHex>>8&255),tb=(pantsHex&255);
- for(let y=0;y<S;y++)for(let x=0;x<S;x++){
-  const i=(y*S+x)*4,r=d[i],gg=d[i+1],b=d[i+2],u=x/S,v=y/S;
-  const region=(u>.08&&u<.72&&v>.22&&v<.47)||(u>.36&&u<.72&&v>.76&&v<.995);
-  const shorts=region&&r>40&&r<175&&gg>25&&gg<135&&b>12&&b<105&&r>gg+10&&gg>b+6;
-  if(shorts){const lum=(.35*r+.45*gg+.2*b)/92;
-   d[i]=Math.min(255,tr*lum);d[i+1]=Math.min(255,tg*lum);d[i+2]=Math.min(255,tb*lum);}
-  else{d[i]=Math.min(255,r*tint[0]);d[i+1]=Math.min(255,gg*tint[1]);d[i+2]=Math.min(255,b*tint[2]);}
- }
- g.putImageData(img,0,0);
- return c;
-}
-function drawBruises(canvas,baseCanvas,damage){ // damage 0..1
- const g=canvas.getContext('2d'),S=canvas.width;
- g.drawImage(baseCanvas,0,0);
- if(damage<=0.03)return;
- const spots=[[.088,.152,.045],[.192,.152,.045],[.065,.215,.05],[.215,.215,.042],[.14,.19,.03]];
- for(const [u,v,rad] of spots){
-  const x=u*S,y=v*S,r=rad*S;
-  const gr=g.createRadialGradient(x,y,1,x,y,r);
-  gr.addColorStop(0,`rgba(74,26,64,${.78*damage})`);
-  gr.addColorStop(.55,`rgba(110,38,52,${.5*damage})`);
-  gr.addColorStop(1,'rgba(110,38,52,0)');
-  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
- }
- // split lip / blood trickle at high damage
- if(damage>.45){g.fillStyle=`rgba(140,20,28,${.65*damage})`;
-  g.fillRect(.132*S,.245*S,.012*S,.05*S*damage);}
-}
+
 class Fighter{
  constructor(x,dir,styleIdx,skinTint,beard=false){this.x=x;this.y=0;this.vx=0;this.vy=0;this.dir=dir;this.hp=100;this.st=100;this.styleIndex=styleIdx;this.style=STYLES[styleIdx];this.gloveScale=[1.18,.88,.9,1.08][styleIdx];this.skinTint=skinTint;this.beard=beard;
   this.state='idle';this.t=0;this.atkCd=0;this.attackMotion=null;this.hurt=0;this.block=false;this.guardLock=0;this.combo=0;this.comboT=0;this.rag=null;this.rage=0;this.giant=0;
@@ -519,27 +484,57 @@ class Fighter{
   const model=SkeletonUtils.clone(fighterGLTF.scene);
   this.model=model;this.group.add(model);
   model.traverse(o=>{
-   if(o.isMesh){o.castShadow=true;o.frustumCulled=false;if(o.name.includes('Hair'))o.visible=false;
-    o.material=o.material.clone();}
+   if(o.isMesh){o.visible=false;o.castShadow=true;o.frustumCulled=false;o.material=o.material.clone();}
    if(o.isBone)this.bones[o.name]=o;
   });
-  // body material: canvas skin texture (shorts recolor + bruises)
-  model.traverse(o=>{
-   if(o.isMesh&&o.material.name==='MI_Human_Male'){
-    this.bodyMat=o.material;
-    const src=o.material.map.image;
-    this.skinBase=makeSkinCanvas(src,this.style.pants,this.skinTint);
-    this.skinCanvas=document.createElement('canvas');
-    this.skinCanvas.width=this.skinCanvas.height=1024;
-    drawBruises(this.skinCanvas,this.skinBase,0);
-    const tex=new THREE.CanvasTexture(this.skinCanvas);
-    tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=false;
-    o.material.map=tex;this.skinTex=tex;
-    o.material.roughness=.58;
-   }
-   if(o.isMesh&&(o.material.name==='MI_Hair_1'))
-    o.material.color.set(this.beard?0x9a7a68:0x6a5a4e);
-  });
+  // Original fighter mesh stays hidden; build a fresh street-fighter body on the rig.
+  const skinBaseColor=new THREE.Color(this.beard?0x8a5a42:0xc38b69);
+  skinBaseColor.multiply(new THREE.Color(this.skinTint[0],this.skinTint[1],this.skinTint[2]));
+  this.skinBaseColor=skinBaseColor.clone();this.bruiseColor=new THREE.Color(0x563044);
+  this.skinM=new THREE.MeshStandardMaterial({color:skinBaseColor,roughness:.78});
+  const shirtM=M(this.style.shirt,.84),pantsM=M(this.style.pants,.82);
+  const faceDark=M(0x241915,.88),eyeWhite=M(0xe9dcc7,.42);
+  this.modelMats={shirt:shirtM,pants:pantsM};
+  const sphereGeo=new THREE.SphereGeometry(1,22,16);
+  const bodyEll=(boneName,x,y,z,sx,sy,sz,mat)=>{
+   const parent=this.bones[boneName];if(!parent)return null;
+   const part=new THREE.Mesh(sphereGeo,mat);part.position.set(x,y,z);part.scale.set(sx,sy,sz);
+   part.castShadow=true;part.receiveShadow=true;parent.add(part);return part;
+  };
+  const bodySegment=(startName,endName,startRadius,endRadius,mat)=>{
+   const start=this.bones[startName],end=this.bones[endName];if(!start||!end)return null;
+   const axis=end.position.clone(),length=axis.length();if(length<.001)return null;
+   const part=new THREE.Mesh(new THREE.CylinderGeometry(endRadius,startRadius,length,14,1),mat);
+   part.position.copy(axis).multiplyScalar(.5);part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
+   part.castShadow=true;part.receiveShadow=true;start.add(part);return part;
+  };
+  bodyEll('pelvis',0,.005,0,.17,.105,.12,pantsM);
+  bodyEll('spine_02',0,.02,0,.17,.175,.12,shirtM);
+  bodyEll('spine_03',0,.035,0,.185,.18,.13,shirtM);
+  bodyEll('spine_03',0,.16,0,.07,.105,.07,this.skinM);
+  bodyEll('Head',0,.012,0,.126,.158,.12,this.skinM);
+  for(const side of [-1,1]){
+   bodyEll('Head',side*.126,.005,0,.03,.045,.032,this.skinM);
+   bodyEll('Head',side*.053,.045,.105,.018,.013,.012,eyeWhite);
+   bodyEll('Head',side*.053,.045,.116,.007,.009,.005,faceDark);
+   const brow=bodyEll('Head',side*.053,.071,.111,.034,.009,.009,faceDark);
+   if(brow)brow.rotation.z=-side*.2;
+  }
+  bodyEll('Head',0,-.005,.12,.024,.032,.027,this.skinM);
+  bodyEll('Head',0,-.07,.111,.035,.006,.008,faceDark);
+  for(const side of ['l','r']){
+   bodySegment('clavicle_'+side,'upperarm_'+side,.062,.07,this.skinM);
+   bodyEll('upperarm_'+side,0,0,0,.072,.08,.07,this.skinM);
+   bodySegment('upperarm_'+side,'lowerarm_'+side,.066,.052,this.skinM);
+   bodyEll('lowerarm_'+side,0,0,0,.052,.058,.052,this.skinM);
+   bodySegment('lowerarm_'+side,'hand_'+side,.05,.038,this.skinM);
+   bodyEll('hand_'+side,0,.015,.015,.044,.052,.042,this.skinM);
+   bodySegment('pelvis','thigh_'+side,.09,.076,pantsM);
+   bodyEll('thigh_'+side,0,0,0,.078,.095,.076,pantsM);
+   bodySegment('thigh_'+side,'calf_'+side,.074,.057,pantsM);
+   bodyEll('calf_'+side,0,0,0,.058,.065,.058,pantsM);
+   bodySegment('calf_'+side,'foot_'+side,.052,.04,pantsM);
+  }
   this.mixer=new THREE.AnimationMixer(model);
   for(const clip of fighterGLTF.animations){
    const a=this.mixer.clipAction(clip);
@@ -567,10 +562,10 @@ class Fighter{
     pad.scale.set(1.15,.72,.55);pad.position.set((i-1)*.039,.112,.072);pad.castShadow=true;glove.add(pad);}
    this.bones[side].add(glove);this.gloves.push(glove);
   }
-  // street outfit (Opus script reference): mohawk, charcoal tank top,
-  // sleeveless black denim vest w/ red patch, goatee, boots
+  // Original street-fighter styling: sleeveless denim vest, tank, mohawk,
+  // stern brows, goatee, hand-built gloves, and heavy street boots.
   {
-   const denim=M(0x15181d,.88),tankM=M(this.style.shirt,.84),patchM=M(this.style.glove,.85),
+   const denim=M(0x15181d,.88),tankM=this.modelMats.shirt,patchM=M(this.style.glove,.85),
     hairM=M(0x0d0c0b,.55),stitchM=M(0x4a4238,.9);
    this.outfitMats={tank:tankM,patch:patchM};this.vestParts=[];this.baseBeltParts=[];this.styleGear=STYLES.map(()=>[]);
    const ell=(parent,x,y,z,sx,sy,sz,mat)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),mat);
@@ -687,10 +682,8 @@ class Fighter{
    if(this.vestParts)this.vestParts.forEach(part=>part.visible=i===0);
    if(this.baseBeltParts)this.baseBeltParts.forEach(part=>part.visible=i===0);
    if(this.styleGear)this.styleGear.forEach((items,index)=>items.forEach(item=>item.visible=index===i));
-  if(this.bodyMat&&fighterGLTF?.userData.skinSrc){
-   this.skinBase=makeSkinCanvas(fighterGLTF.userData.skinSrc,s.pants,this.skinTint);
-   this.bruiseBucket=-1;
-  }}
+   if(this.modelMats){this.modelMats.shirt.color.set(s.shirt);this.modelMats.pants.color.set(s.pants);}
+  }
  play(name,timeScale=1,loop=false,fade=.12,key=null){
   if(!this.mixer||!this.actions[name])return;
   const k=key||name;
@@ -716,12 +709,11 @@ class Fighter{
   this.shadowDisc.scale.set(shScale,shScale,1);
   this.crown.visible=this.rage>0;
   if(!this.model){this.group.position.set(this.x,this.y,0);return;}
-  // bruise texture follows HP
+  // Skin tint darkens into bruising as HP drops.
   const bucket=Math.round((100-this.hp)/6);
-  if(bucket!==this.bruiseBucket&&this.skinCanvas){
+  if(bucket!==this.bruiseBucket&&this.skinM){
    this.bruiseBucket=bucket;
-   drawBruises(this.skinCanvas,this.skinBase,Math.min(1,(100-this.hp)/85));
-   this.skinTex.needsUpdate=true;
+   this.skinM.color.copy(this.skinBaseColor).lerp(this.bruiseColor,Math.min(1,(100-this.hp)/85)*.38);
   }
   const gs=(this.giant>0?2.0:1)*this.gloveScale;
   if(this.gloves)this.gloves.forEach(glove=>glove.scale.setScalar(gs));
@@ -881,7 +873,6 @@ const player=new Fighter(-1.7,1,0,[1.03,.99,.95],false), enemy=new Fighter(1.7,-
 let fightersReady=false,started=false;
 new GLTFLoader().load('./assets/fighter.glb',gltf=>{
  fighterGLTF=gltf;
- gltf.scene.traverse(o=>{if(o.isMesh&&o.material.name==='MI_Human_Male')gltf.userData.skinSrc=o.material.map.image;});
  player.attachModel();enemy.attachModel();
  fightersReady=true;
  document.getElementById('startFight').disabled=false;
