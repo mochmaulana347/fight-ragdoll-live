@@ -1,0 +1,6 @@
+Fighter model: Universal Base Characters (Male) by Quaternius
+Animations: Universal Animation Library 1 + 2 by Quaternius
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+Source: https://quaternius.com
+Merged/optimized (texture resize, clip selection) for Fight Ragdoll Live.
