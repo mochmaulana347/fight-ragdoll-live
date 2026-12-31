@@ -559,8 +559,12 @@ class Fighter{
    fist.scale.set(.95,1.22,.95);fist.position.y=.05;fist.castShadow=true;glove.add(fist);
    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.068,.078,.13,14),this.trimM);
    cuff.position.y=-.06;glove.add(cuff);
+   for(const y of [-.095,-.04]){const wrap=new THREE.Mesh(new THREE.CylinderGeometry(.079,.079,.014,14),this.gloveM);
+    wrap.position.y=y;glove.add(wrap);}
    const thumb=new THREE.Mesh(new THREE.SphereGeometry(.036,12,10),this.gloveM);
    thumb.position.set(side==='hand_l'?.07:-.07,.02,.05);glove.add(thumb);
+   for(let i=0;i<3;i++){const pad=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),this.trimM);
+    pad.scale.set(1.15,.72,.55);pad.position.set((i-1)*.039,.112,.072);pad.castShadow=true;glove.add(pad);}
    this.bones[side].add(glove);this.gloves.push(glove);
   }
   // street outfit (Opus script reference): mohawk, charcoal tank top,
@@ -607,6 +611,15 @@ class Fighter{
     for(const sd of [-1,1])this.baseBeltParts.push(bx(pelvis,sd*.22,.005,.107,.018,.05,.012,stitchM));
     this.baseBeltParts.forEach(part=>part.visible=this.styleIndex===0);
    }
+   if(s3){
+    const jewelry=M(0xc29a55,.28,.68);
+    const chain=new THREE.Mesh(new THREE.TorusGeometry(.12,.008,6,28),jewelry);
+    chain.scale.y=.72;chain.position.set(0,.14,.145);s3.add(chain);
+    const pendant=new THREE.Mesh(new THREE.CircleGeometry(.032,18),jewelry);
+    pendant.position.set(0,.025,.225);s3.add(pendant);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(.032,.006,6,18),jewelry);
+    rim.position.set(0,.025,.228);s3.add(rim);
+   }
    const inkM=M(0x38241d,.94);
    const tattooArm=this.bones['upperarm_l'];
    if(tattooArm)for(let i=0;i<3;i++)
@@ -641,6 +654,7 @@ class Fighter{
     // goatee + mustache, plus a healed cheek scar for a distinct face silhouette
     ell(head,0,-.135,.072,.042,.062,.034,hairM);
     bx(head,0,-.082,.098,.085,.02,.024,hairM);
+    for(const sd of [-1,1])bx(head,sd*.075,.07,.1,.09,.022,.018,hairM,0,sd*.16);
     bx(head,.142,-.035,.096,.01,.06,.008,M(0x623229,.92),0,.34);
    }
    // boots: scene-level, driven by foot->ball bone direction each frame
