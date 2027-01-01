@@ -508,9 +508,9 @@ class Fighter{
    part.position.copy(axis).multiplyScalar(.5);part.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
    part.castShadow=true;part.receiveShadow=true;start.add(part);return part;
   };
-  bodyEll('pelvis',0,.005,0,.17,.105,.12,pantsM);
-  bodyEll('spine_02',0,.02,0,.17,.175,.12,shirtM);
-  bodyEll('spine_03',0,.035,0,.185,.18,.13,shirtM);
+  bodyEll('pelvis',0,.005,0,.175,.11,.115,pantsM);
+  bodyEll('spine_02',0,.02,0,.165,.17,.105,shirtM);
+  bodyEll('spine_03',0,.035,0,.18,.175,.115,shirtM);
   bodyEll('spine_03',0,.16,0,.07,.105,.07,this.skinM);
   bodyEll('Head',0,.012,0,.126,.158,.12,this.skinM);
   for(const side of [-1,1]){
@@ -529,11 +529,12 @@ class Fighter{
    bodyEll('lowerarm_'+side,0,0,0,.052,.058,.052,this.skinM);
    bodySegment('lowerarm_'+side,'hand_'+side,.05,.038,this.skinM);
    bodyEll('hand_'+side,0,.015,.015,.044,.052,.042,this.skinM);
-   bodySegment('pelvis','thigh_'+side,.09,.076,pantsM);
-   bodyEll('thigh_'+side,0,0,0,.078,.095,.076,pantsM);
-   bodySegment('thigh_'+side,'calf_'+side,.074,.057,pantsM);
-   bodyEll('calf_'+side,0,0,0,.058,.065,.058,pantsM);
-   bodySegment('calf_'+side,'foot_'+side,.052,.04,pantsM);
+   bodySegment('pelvis','thigh_'+side,.095,.082,pantsM);
+   bodyEll('thigh_'+side,0,0,0,.085,.1,.082,pantsM);
+   bodySegment('thigh_'+side,'calf_'+side,.08,.062,pantsM);
+   bodyEll('calf_'+side,0,0,0,.066,.072,.064,pantsM);
+   bodySegment('calf_'+side,'foot_'+side,.058,.046,pantsM);
+   bodyEll('foot_'+side,0,.01,0,.05,.05,.05,pantsM);
   }
   this.mixer=new THREE.AnimationMixer(model);
   for(const clip of fighterGLTF.animations){
@@ -574,68 +575,28 @@ class Fighter{
    const bx=(parent,x,y,z,w,h,d,mat,rx=0,rz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
     m.position.set(x,y,z);m.rotation.x=rx;m.rotation.z=rz;m.castShadow=true;parent.add(m);
     if(mat===denim){m.visible=this.styleIndex===0;this.vestParts.push(m);}return m;};
-   const styleMats=STYLES.map(s=>({accent:M(s.glove,.58,.04),dark:M(s.pants,.76),light:M(0xf2f0e9,.72)}));
-   const gearBox=(styleIndex,boneName,x,y,z,w,h,d,mat,rz=0)=>{
-    const parent=this.bones[boneName];if(!parent)return null;
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-    m.position.set(x,y,z);m.rotation.z=rz;m.castShadow=true;parent.add(m);
-    m.visible=styleIndex===this.styleIndex;this.styleGear[styleIndex].push(m);return m;
-   };
-   // tank top + vest on spine_02 (belly/chest) and spine_03 (upper chest)
-   for(const [bone,cy,hh] of [['spine_02',.03,.21],['spine_03',.05,.17]]){
+   const s3=this.bones['spine_03'];
+   // Clean fitted outfit: torso ellipsoids ARE the tank (style color).
+   // Vest is a thin shell hugging the torso, no protruding blobs,
+   // no floating pocket/patch/rivets/chain/gear boxes.
+   for(const [bone,cy,hh] of [['spine_02',.02,.175],['spine_03',.035,.165]]){
     const b=this.bones[bone];if(!b)continue;
-    ell(b,0,cy,.105,.155,hh,.085,tankM);                    // tank front
-    ell(b,0,cy,-.105,.175,hh,.075,denim);                   // vest back
+    ell(b,0,cy,-.078,.172,hh,.04,denim);                    // vest back, thin
     for(const sd of [-1,1]){
-     ell(b,sd*.125,cy,.115,.095,hh,.06,denim);              // vest front panels
-     ell(b,sd*.185,cy,0,.055,hh,.115,denim);                // vest sides
+     ell(b,sd*.118,cy,.072,.07,hh,.032,denim);              // vest front panels, flat on chest
+     ell(b,sd*.168,cy,0,.032,hh,.095,denim);                // vest sides
     }
    }
-   const s2=this.bones['spine_02'],s3=this.bones['spine_03'];
-   if(s2){
-    bx(s2,.125,.1,.175,.09,.07,.02,stitchM);                // pocket flap
-    bx(s2,-.125,.16,.175,.085,.055,.02,patchM);             // style-color cloth patch
-    for(let i=0;i<4;i++){const r=new THREE.Mesh(new THREE.SphereGeometry(.011,8,6),M(0x8a9098,.35,.7));
-     r.position.set(.055,-.1+i*.09,.185);s2.add(r);}        // rivets
-   }
+   if(s3)for(const sd of [-1,1])
+    ell(s3,sd*.145,.15,0,.068,.032,.1,denim);               // shoulder caps, hugging
    const pelvis=this.bones['pelvis'];
    if(pelvis){
     const beltM=M(0x171319,.72),buckleM=M(0xb7a879,.34,.58);
-    this.baseBeltParts.push(bx(pelvis,0,.005,.105,.34,.055,.035,beltM));
-    this.baseBeltParts.push(bx(pelvis,0,.005,.128,.072,.05,.018,buckleM));
-    for(const sd of [-1,1])this.baseBeltParts.push(bx(pelvis,sd*.22,.005,.107,.018,.05,.012,stitchM));
-    this.baseBeltParts.forEach(part=>part.visible=this.styleIndex===0);
+    const belt=new THREE.Mesh(new THREE.CylinderGeometry(.178,.184,.062,20),beltM);
+    belt.scale.z=.68;belt.position.set(0,.01,0);belt.castShadow=true;pelvis.add(belt);
+    this.baseBeltParts.push(belt);
+    this.baseBeltParts.push(bx(pelvis,0,.01,.118,.06,.042,.016,buckleM));
    }
-   if(s3){
-    const jewelry=M(0xc29a55,.28,.68);
-    const chain=new THREE.Mesh(new THREE.TorusGeometry(.12,.008,6,28),jewelry);
-    chain.scale.y=.72;chain.position.set(0,.14,.145);s3.add(chain);
-    const pendant=new THREE.Mesh(new THREE.CircleGeometry(.032,18),jewelry);
-    pendant.position.set(0,.025,.225);s3.add(pendant);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.032,.006,6,18),jewelry);
-    rim.position.set(0,.025,.228);s3.add(rim);
-   }
-   const inkM=M(0x38241d,.94);
-   const tattooArm=this.bones['upperarm_l'];
-   if(tattooArm)for(let i=0;i<3;i++)
-    bx(tattooArm,.052,-.018-i*.027,.06,.012,.038,.009,inkM,0,.48); // small hand-inked marks
-   if(s3)for(const sd of [-1,1])
-    bx(s3,sd*.17,.13,.01,.11,.05,.24,denim,.12,sd*.18);     // shoulder straps
-   // Each style adds small, bone-attached gear over the unchanged licensed rig.
-   gearBox(0,'lowerarm_l',0,-.12,.045,.12,.045,.035,styleMats[0].accent);
-   gearBox(0,'lowerarm_r',0,-.12,.045,.12,.045,.035,styleMats[0].accent);
-   gearBox(1,'spine_03',-.055,.08,.177,.05,.18,.022,styleMats[1].light,-.42);
-   gearBox(1,'spine_03',.055,.08,.177,.05,.18,.022,styleMats[1].light,.42);
-   gearBox(1,'pelvis',0,.012,.132,.36,.052,.035,styleMats[1].accent);
-   gearBox(1,'calf_l',0,-.015,.065,.13,.18,.055,styleMats[1].accent);
-   gearBox(1,'calf_r',0,-.015,.065,.13,.18,.055,styleMats[1].accent);
-   gearBox(2,'pelvis',0,.012,.132,.36,.052,.035,styleMats[2].accent);
-   gearBox(2,'pelvis',-.12,-.095,.15,.055,.18,.03,styleMats[2].accent,-.16);
-   gearBox(2,'calf_l',0,-.17,.055,.13,.045,.07,styleMats[2].accent);
-   gearBox(2,'calf_r',0,-.17,.055,.13,.045,.07,styleMats[2].accent);
-   gearBox(3,'pelvis',0,.012,.14,.39,.085,.06,styleMats[3].accent);
-   gearBox(3,'pelvis',0,-.105,.17,.19,.18,.035,styleMats[3].dark);
-   gearBox(3,'pelvis',0,-.09,.192,.14,.014,.012,styleMats[3].light);
    // mohawk spikes along the head, swept back; enemy shorter
    const head=this.bones['Head'];
    if(head){
@@ -657,14 +618,14 @@ class Fighter{
    const bootM=M(0x17151a,.62),soleM=M(0x0c0b0e,.9);
    for(let i=0;i<2;i++){
     const boot=new THREE.Group();scene.add(boot);
-    const sole=new THREE.Mesh(new THREE.BoxGeometry(.115,.04,.31),soleM);
-    sole.position.set(0,.02,.035);sole.castShadow=true;boot.add(sole);
+    const sole=new THREE.Mesh(new THREE.BoxGeometry(.1,.032,.26),soleM);
+    sole.position.set(0,.016,.025);sole.castShadow=true;boot.add(sole);
     const toe=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),bootM);
-    toe.scale.set(.058,.05,.115);toe.position.set(0,.06,.1);toe.castShadow=true;boot.add(toe);
-    const ankle=new THREE.Mesh(new THREE.CylinderGeometry(.062,.07,.17,14),bootM);
-    ankle.position.set(0,.135,-.045);ankle.castShadow=true;boot.add(ankle);
-    const heel=new THREE.Mesh(new THREE.BoxGeometry(.11,.09,.09),bootM);
-    heel.position.set(0,.065,-.075);boot.add(heel);
+    toe.scale.set(.052,.042,.095);toe.position.set(0,.05,.08);toe.castShadow=true;boot.add(toe);
+    const ankle=new THREE.Mesh(new THREE.CylinderGeometry(.054,.062,.15,14),bootM);
+    ankle.position.set(0,.115,-.04);ankle.castShadow=true;boot.add(ankle);
+    const heel=new THREE.Mesh(new THREE.BoxGeometry(.095,.075,.08),bootM);
+    heel.position.set(0,.055,-.065);boot.add(heel);
     boot.visible=false;this.boots.push(boot);
    }
   }
@@ -680,7 +641,7 @@ class Fighter{
   this.gloveM.color.set(s.glove);this.trimM.color.set(s.shirt);
    if(this.outfitMats){this.outfitMats.tank.color.set(s.shirt);this.outfitMats.patch.color.set(s.glove);}
    if(this.vestParts)this.vestParts.forEach(part=>part.visible=i===0);
-   if(this.baseBeltParts)this.baseBeltParts.forEach(part=>part.visible=i===0);
+   if(this.baseBeltParts)this.baseBeltParts.forEach(part=>part.visible=true);
    if(this.styleGear)this.styleGear.forEach((items,index)=>items.forEach(item=>item.visible=index===i));
    if(this.modelMats){this.modelMats.shirt.color.set(s.shirt);this.modelMats.pants.color.set(s.pants);}
   }
@@ -834,10 +795,10 @@ class Fighter{
   const stiff=90,damp=11;
   A.leanV+=(leanTarget-A.lean)*stiff*dt-A.leanV*damp*dt;A.lean+=A.leanV*dt;
   // overlapping action: vest/gear lag behind body accel, spring settle
-  A.overV+=(-accel*.02-A.over)*70*dt-A.overV*9*dt;A.over+=A.overV*dt;
+  A.overV+=(-accel*.008-A.over)*90*dt-A.overV*14*dt;A.over=THREE.MathUtils.clamp(A.over+A.overV*dt,-.05,.05);
   if(this.vestParts&&this.vestParts.length){
    if(!A.vestBase)A.vestBase=this.vestParts.map(m=>m.position.clone());
-   this.vestParts.forEach((m,i)=>{m.position.x=A.vestBase[i].x+A.over*.35;m.position.z=A.vestBase[i].z-Math.abs(A.over)*.2;});
+   this.vestParts.forEach((m,i)=>{m.position.x=A.vestBase[i].x+A.over*.12;m.position.z=A.vestBase[i].z;});
   }
   const twist=(bone,ry,rx=0,rz=0)=>{const b=this.bones[bone];if(b)b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)));};
   // counter rotation: pelvis vs shoulders opposite in gait; lean on spine
@@ -889,7 +850,7 @@ class Fighter{
    foot.getWorldPosition(fp);ball.getWorldPosition(bp);
    const dir=bp.clone().sub(fp),len=dir.length()||1;
    boot.visible=true;
-   boot.position.copy(fp).addScaledVector(dir,.3);
+   boot.position.copy(fp).addScaledVector(dir,.12);
    boot.position.y=fp.y-.07;
    // foot locking: a planted boot (low, grounded) stays planted in world
    // space while the body shifts over it; it releases when the foot lifts.
@@ -899,7 +860,7 @@ class Fighter{
     if(planted&&!this.anim.lock[i])this.anim.lock[i]=boot.position.clone();
     if(planted&&this.anim.lock[i]){
      const drift=boot.position.distanceTo(this.anim.lock[i]);
-     if(drift<.34){boot.position.x=this.anim.lock[i].x;boot.position.z=this.anim.lock[i].z;boot.position.y=Math.min(boot.position.y,.09);}
+     if(drift<.13){boot.position.x=this.anim.lock[i].x;boot.position.z=this.anim.lock[i].z;boot.position.y=Math.min(boot.position.y,.09);}
      else this.anim.lock[i]=boot.position.clone();
     }
     if(!planted)this.anim.lock[i]=null;
